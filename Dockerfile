@@ -1,8 +1,8 @@
-# Castlemap MCP server — container image.
+# CastleMap MCP server: container image.
 #
 # server.mjs reads the atlas from a local GeoJSON file (CASTLES_GEOJSON); on the
 # VPS that points at the copy the site already deploys. Here the public copy is
-# baked in at build time, so the image runs standalone — no mount, no API key.
+# baked in at build time, so the image runs standalone: no mount, no API key.
 # Rebuild to pick up a newer atlas.
 #
 # Build: docker build -t castlemap-mcp .

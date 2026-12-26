@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "castlemap": {
+      "type": "http",
+      "url": "https://thecastlemap.com/mcp"
+    }
+  }
+}
