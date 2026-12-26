@@ -1,6 +1,8 @@
 # CastleMap MCP server
 
 [![CastleMap MCP server](https://glama.ai/mcp/servers/Flightmussy/castlemap-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Flightmussy/castlemap-mcp)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-flightmussy-castlemap-mcp-a128ec46/badge.svg)](https://www.tensorblock.co/mcp/servers/github-flightmussy-castlemap-mcp-a128ec46)
+
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server for
 [CastleMap](https://thecastlemap.com) (written Castle Map and Castlemap before
