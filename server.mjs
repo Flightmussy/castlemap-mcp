@@ -31,7 +31,7 @@ const DATA = process.env.CASTLES_GEOJSON || '/var/www/castlemap/castles.geojson'
 const SITE_URL = 'https://thecastlemap.com'
 const PROTOCOLS = new Set(['2025-06-18', '2025-03-26', '2024-11-05'])
 const LATEST = '2025-06-18'
-const VERSION = '1.1.0'
+const VERSION = '1.2.0'
 const STDIO = process.argv.includes('--stdio')
 
 // On stdio, stdout carries the protocol — every log line must go to stderr.
@@ -115,9 +115,17 @@ function norm(s) {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
 }
+// The pattern for the country asked for, built once per question and not once
+// per castle: a long, unmatched `country` used to compile nine thousand
+// patterns in one call (9 Nov 2026 review).
+let countryAsked = { want: undefined, w: '', rx: null }
 function matchesCountry(c, want) {
   if (!want) return true
-  const w = norm(want)
+  if (countryAsked.want !== want) {
+    const w = norm(want).slice(0, 80)
+    countryAsked = { want, w, rx: new RegExp(`(?:^|\\s)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }
+  }
+  const { w, rx } = countryAsked
   if (norm(c.country) === w || norm(c.iso) === w) return true
   // Partial names match only at a WORD START. A bare substring test made the
   // ISO codes the schemas invite poisonous: "US" matched aUStria and rUSsia,
@@ -125,7 +133,6 @@ function matchesCountry(c, want) {
   // Romanian landmarks before the first Omani one. Word-anchored, "korea"
   // still finds South Korea, "czech" still finds Czechia, and "oman" can no
   // longer hide inside another country's name.
-  const rx = new RegExp(`(?:^|\\s)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
   return rx.test(norm(c.country))
 }
 function briefOf(c) {
@@ -270,11 +277,11 @@ const TOOLS = [
     name: 'top_castles',
     title: 'Most famous castles',
     describe: () =>
-      `The most famous landmarks worldwide or in one country, ordered by Castlemap fame rank — a blend of Wikipedia coverage and readership; rank 1 is the most famous${topFamous ? ` (${topFamous.name})` : ''}. The direct answer to "most famous castles in <country>"; filter by country and/or category.`,
+      `The most famous landmarks worldwide or in one country, ordered by CastleMap fame rank, a blend of Wikipedia coverage and readership; rank 1 is the most famous${topFamous ? ` (${topFamous.name})` : ''}. The direct answer to "most famous castles in <country>"; filter by country and/or category.`,
     inputSchema: {
       type: 'object',
       properties: {
-        country: { type: 'string', description: 'Country name or ISO code (optional — omit for worldwide)' },
+        country: { type: 'string', description: 'Country name or ISO code (optional; omit for worldwide)' },
         category: { type: 'string', enum: CATEGORIES },
         limit: { type: 'integer', minimum: 1, maximum: 100, description: 'How many (default 10)' },
       },
@@ -293,7 +300,7 @@ const TOOLS = [
     name: 'list_countries',
     title: 'Countries with castle counts',
     describe: () =>
-      `Every country in the atlas with its landmark count, most first — answers "which country has the most castles"${topCountry ? ` (${topCountry} leads)` : ''}. Returns country name and ISO code per row; country pages are browsable from the countries_index URL.`,
+      `Every country in the atlas with its landmark count, most first: answers "which country has the most castles"${topCountry ? ` (${topCountry} leads)` : ''}. Returns country name and ISO code per row; country pages are browsable from the countries_index URL.`,
     inputSchema: { type: 'object', properties: {} },
     run() {
       // Group by country NAME — a record with a missing ISO must not split
@@ -367,7 +374,7 @@ const TOOLS = [
     name: 'random_castle',
     title: 'A random castle',
     description:
-      'One random landmark with its full record, optionally limited to a country — for discovery, quizzes and "castle of the day" features.',
+      'One random landmark with its full record, optionally limited to a country: for discovery, quizzes and "castle of the day" features.',
     inputSchema: {
       type: 'object',
       properties: { country: { type: 'string', description: 'Country name or ISO code (optional)' } },
@@ -393,9 +400,9 @@ function handleRpc(msg) {
     return {
       protocolVersion: PROTOCOLS.has(asked) ? asked : LATEST,
       capabilities: { tools: {} },
-      serverInfo: { name: 'castlemap', title: 'Castlemap — the world’s great castles', version: VERSION },
+      serverInfo: { name: 'castlemap', title: 'CastleMap: the world’s great castles', version: VERSION },
       instructions:
-        `Read-only tools over the Castlemap atlas: ${castles.length.toLocaleString('en-US')} curated castles, fortresses, palaces and ruins ` +
+        `Read-only tools over the CastleMap atlas: ${castles.length.toLocaleString('en-US')} curated castles, fortresses, palaces and ruins ` +
         `across ${countryCount} countries (facts from Wikidata, CC0). Every result links its page on ${SITE_URL}. ` +
         `Use search_castles / get_castle for lookups, castles_near for geography (geocode the place first), ` +
         `top_castles for fame, get_statistics for aggregate claims (counts by country/century, oldest, extremes), ` +
@@ -406,6 +413,10 @@ function handleRpc(msg) {
   if (method === 'tools/list') {
     return {
       tools: TOOLS.map(({ name, title, description, describe, inputSchema }) => ({
+        // Every tool only reads the atlas file: nothing is written and nothing
+        // outside this server is asked. A random pick is the one answer that
+        // differs between two identical calls.
+        annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: name !== 'random_castle', openWorldHint: false },
         name,
         title,
         // A tool that quotes a live count builds its description per call.
@@ -415,8 +426,14 @@ function handleRpc(msg) {
     }
   }
   if (method === 'tools/call') {
-    const tool = TOOL_BY_NAME.get(params?.name)
-    if (!tool) return { __rpcError: { code: -32602, message: `Unknown tool: ${params?.name}` } }
+    // A name is a string or it is no name. JSON can put an object here whose
+    // toString is not a function, and writing that into a message throws: on
+    // 9 Nov 2026 one such request, outside every try, ended the process.
+    const toolName = typeof params?.name === 'string' ? params.name.slice(0, 80) : ''
+    const tool = TOOL_BY_NAME.get(toolName)
+    if (!tool) return { __rpcError: { code: -32602, message: `Unknown tool: ${toolName || '(no name)'}` } }
+    // The arguments are a few short fields; anything larger is not a question.
+    if (JSON.stringify(params?.arguments ?? {}).length > 4000) return { __rpcError: { code: -32602, message: 'Arguments too large' } }
     freshData()
     let out
     try {
@@ -447,10 +464,10 @@ function send(res, status, body, extra = {}) {
 
 const server = createServer((req, res) => {
   const url = (req.url || '').split('?')[0]
-  if (url !== '/mcp' && url !== '/') return send(res, 404, { error: 'not found — MCP endpoint is /mcp' })
+  if (url !== '/mcp' && url !== '/') return send(res, 404, { error: 'not found: the MCP endpoint is /mcp' })
   if (req.method === 'OPTIONS') return send(res, 204, undefined)
   if (req.method !== 'POST')
-    return send(res, 405, { jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed — POST JSON-RPC to this endpoint' }, id: null }, { Allow: 'POST, OPTIONS' })
+    return send(res, 405, { jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed: POST JSON-RPC to this endpoint' }, id: null }, { Allow: 'POST, OPTIONS' })
 
   // Collect raw Buffers and decode ONCE at the end: `body += chunk` coerces
   // each chunk to a string separately, and a multi-byte UTF-8 character split
@@ -495,9 +512,17 @@ const server = createServer((req, res) => {
       return send(res, 400, { jsonrpc: '2.0', error: { code: -32600, message: 'Invalid Request' }, id: null })
 
     const t0 = Date.now()
-    const result = handleRpc(msg)
+    // Whatever a request holds, it gets an answer: an error inside the
+    // dispatch is a JSON-RPC internal error, never the end of the process.
+    let result
+    try {
+      result = handleRpc(msg)
+    } catch (e) {
+      log(`castlemap-mcp: ${String(msg.method).slice(0, 40)} failed: ${e?.message || e}`)
+      return send(res, 200, { jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: msg.id ?? null })
+    }
     const took = Date.now() - t0
-    log(`castlemap-mcp: ${msg.method}${msg.params?.name ? ' ' + msg.params.name : ''} (${took}ms)`)
+    log(`castlemap-mcp: ${msg.method}${typeof msg.params?.name === 'string' ? ' ' + msg.params.name.slice(0, 80) : ''} (${took}ms)`)
     if (result && result.__rpcError) return send(res, 200, { jsonrpc: '2.0', error: result.__rpcError, id: msg.id })
     return send(res, 200, { jsonrpc: '2.0', result, id: msg.id })
   })
@@ -531,8 +556,14 @@ function handleStdioLine(line) {
     return writeStdio({ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid Request' }, id: null })
 
   const t0 = Date.now()
-  const result = handleRpc(msg)
-  log(`castlemap-mcp: ${msg.method}${msg.params?.name ? ' ' + msg.params.name : ''} (${Date.now() - t0}ms)`)
+  let result
+  try {
+    result = handleRpc(msg)
+  } catch (e) {
+    log(`castlemap-mcp: ${String(msg.method).slice(0, 40)} failed: ${e?.message || e}`)
+    return writeStdio({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: msg.id ?? null })
+  }
+  log(`castlemap-mcp: ${msg.method}${typeof msg.params?.name === 'string' ? ' ' + msg.params.name.slice(0, 80) : ''} (${Date.now() - t0}ms)`)
   if (result && result.__rpcError) return writeStdio({ jsonrpc: '2.0', error: result.__rpcError, id: msg.id })
   writeStdio({ jsonrpc: '2.0', result, id: msg.id })
 }

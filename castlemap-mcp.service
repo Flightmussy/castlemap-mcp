@@ -1,5 +1,5 @@
 [Unit]
-Description=Castlemap MCP server (read-only Model Context Protocol endpoint over castles.geojson)
+Description=CastleMap MCP server (read-only Model Context Protocol endpoint over castles.geojson)
 Documentation=https://thecastlemap.com/data/
 After=network.target
 

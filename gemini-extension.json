@@ -1,0 +1,10 @@
+{
+  "name": "castlemap",
+  "version": "1.2.0",
+  "description": "Castles, fortresses, palaces and ruins of the world from Wikidata: search by name, find what is near a point, rank by fame, count by country. Seven read only tools, no key.",
+  "mcpServers": {
+    "castlemap": {
+      "httpUrl": "https://thecastlemap.com/mcp"
+    }
+  }
+}
