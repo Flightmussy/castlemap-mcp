@@ -5,7 +5,9 @@ After=network.target
 
 [Service]
 # Set ExecStart to your node path (`which node`).
-ExecStart=/usr/bin/node /opt/castlemap-mcp/server.mjs
+# --http: this unit is the hosted endpoint and nothing else (without the flag the
+# server also answers a program that holds its stdin; a service has no such program).
+ExecStart=/usr/bin/node /opt/castlemap-mcp/server.mjs --http
 Environment=PORT=8891
 Environment=HOST=127.0.0.1
 Environment=CASTLES_GEOJSON=/var/www/castlemap/castles.geojson

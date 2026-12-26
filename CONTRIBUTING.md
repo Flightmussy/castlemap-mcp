@@ -9,6 +9,7 @@ This is the source of the CastleMap MCP server that answers at https://thecastle
 
 ## Pull requests
 
-* Tool names and arguments stay as they are: clients and apps built on the endpoint depend on them.
+* Tool descriptions state plain facts: what a tool takes, what it returns, what the data holds. No instructions to the model and no names of other tools; guidance belongs in the server's instructions.
+* Tool names and arguments stay as they are: clients and apps built on the endpoint depend on them. A field may be added to an answer, never renamed or removed.
 * The server has no dependencies and should keep none.
-* Please say how you tested the change.
+* Run `node selftest.mjs /path/to/castles.geojson` and say that it passed. A change of behaviour comes with a check for it there.

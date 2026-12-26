@@ -2,8 +2,9 @@
 #
 # server.mjs reads the atlas from a local GeoJSON file (CASTLES_GEOJSON); on the
 # VPS that points at the copy the site already deploys. Here the public copy is
-# baked in at build time, so the image runs standalone: no mount, no API key.
-# Rebuild to pick up a newer atlas.
+# baked in at build time, so the image runs standalone: no mount, no API key,
+# and no request to the site when the container starts. Rebuild to pick up a
+# newer atlas.
 #
 # Build: docker build -t castlemap-mcp .
 # Run:   docker run -p 8891:8891 castlemap-mcp   → http://localhost:8891/mcp
@@ -20,4 +21,4 @@ ENV CASTLES_GEOJSON=/app/castles.geojson \
 
 USER node
 EXPOSE 8891
-CMD ["node", "server.mjs"]
+CMD ["node", "server.mjs", "--http"]
