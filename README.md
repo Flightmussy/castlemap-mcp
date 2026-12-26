@@ -2,6 +2,8 @@
 
 [![CastleMap MCP server](https://glama.ai/mcp/servers/Flightmussy/castlemap-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Flightmussy/castlemap-mcp)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-flightmussy-castlemap-mcp-a128ec46/badge.svg)](https://www.tensorblock.co/mcp/servers/github-flightmussy-castlemap-mcp-a128ec46)
+
 [![MCP Badge](https://lobehub.com/badge/mcp/flightmussy-castlemap-mcp)](https://lobehub.com/mcp/flightmussy-castlemap-mcp)
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server for
@@ -103,32 +105,35 @@ and [Zenodo](https://doi.org/10.5281/zenodo.21322359) (DOI
 ## Running it yourself
 
 `server.mjs` has **zero dependencies**: no SDK, no `node_modules`. It needs
-Node 18 or newer and nothing else:
+Node 18 or newer and nothing else.
 
-```sh
-git clone https://github.com/Flightmussy/castlemap-mcp
-cd castlemap-mcp
-node server.mjs --stdio
-```
-
-As a local server in a client's configuration (run from the repository's
-folder, or give the full path of `server.mjs`):
+For a client that starts the server itself, over stdio:
 
 ```json
 {
   "mcpServers": {
     "castlemap": {
-      "command": "node",
-      "args": ["server.mjs", "--stdio"]
+      "command": "npx",
+      "args": ["-y", "github:Flightmussy/castlemap-mcp", "--stdio"]
     }
   }
 }
 ```
 
+From a clone of this repository:
+
+```sh
+git clone https://github.com/Flightmussy/castlemap-mcp
+cd castlemap-mcp
+node server.mjs --stdio          # stdio, for a client that starts it
+node server.mjs --http           # http://127.0.0.1:8891/mcp
+```
+
 **The atlas file.** The server reads `castles.geojson`. When no file is named
 it fetches the public one from thecastlemap.com at its first start, keeps it in
 the system's temp folder and fetches a newer one once that copy is a week old.
-To use a file of your own, name it:
+A start that can neither find nor fetch a file ends with one sentence that says
+so. To use a file of your own, name it:
 
 ```sh
 curl -o castles.geojson https://thecastlemap.com/castles.geojson

@@ -1,0 +1,41 @@
+{
+  "name": "castlemap-mcp",
+  "version": "1.3.1",
+  "description": "MCP server for CastleMap: castles, fortresses, palaces and ruins of the world. Read only, built from Wikidata.",
+  "type": "module",
+  "bin": {
+    "castlemap-mcp": "server.mjs"
+  },
+  "main": "server.mjs",
+  "files": [
+    "server.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "Mr. Flightmussy (https://thecastlemap.com/about/)",
+  "homepage": "https://thecastlemap.com/data/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Flightmussy/castlemap-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Flightmussy/castlemap-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "castles",
+    "fortresses",
+    "palaces",
+    "cultural-heritage",
+    "wikidata",
+    "maps",
+    "open-data"
+  ],
+  "mcpName": "com.thecastlemap/castles"
+}

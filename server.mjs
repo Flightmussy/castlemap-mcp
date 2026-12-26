@@ -43,7 +43,7 @@ const HOST = process.env.HOST || '127.0.0.1'
 const SITE_URL = 'https://thecastlemap.com'
 const PROTOCOLS = new Set(['2025-06-18', '2025-03-26', '2024-11-05'])
 const LATEST = '2025-06-18'
-const VERSION = '1.3.0'
+const VERSION = '1.3.1'
 
 // ---- Which transport --------------------------------------------------------
 // A program that started us and talks over our stdin gives us a pipe or a
@@ -77,10 +77,14 @@ let dataIsFetched = false
 // written beside the target and renamed, so a reader never meets half a file.
 async function fetchAtlas(to) {
   const res = await fetch(DATA_URL, {
-    headers: { 'User-Agent': `castlemap-mcp/${VERSION} (+https://github.com/Flightmussy/castlemap-mcp)` },
+    // connection: close, so a start that ends here is not kept alive by an idle socket.
+    headers: { 'User-Agent': `castlemap-mcp/${VERSION} (+https://github.com/Flightmussy/castlemap-mcp)`, Connection: 'close' },
     signal: AbortSignal.timeout(60_000),
   })
-  if (!res.ok) throw new Error(`${DATA_URL} answered ${res.status}`)
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {})
+    throw new Error(`${DATA_URL} answered ${res.status}`)
+  }
   const text = await res.text()
   let gj
   try {
@@ -113,7 +117,11 @@ async function locateAtlas() {
           `castlemap-mcp: no atlas file, and fetching one failed (${e?.message || e}). ` +
             `Download ${SITE_URL}/castles.geojson and name it with CASTLES_GEOJSON=/path/to/castles.geojson.`,
         )
-        process.exit(1)
+        // No file: nothing is started (see the end of this file) and the
+        // process ends by itself with exit code 1. Not process.exit(): told
+        // to exit while the connection of the failed fetch is still closing,
+        // Node on Windows ends in an assertion instead of this sentence.
+        return null
       }
       log(`castlemap-mcp: could not fetch a newer atlas file (${e?.message || e}); using the copy of ${new Date(statSync(kept).mtimeMs).toISOString().slice(0, 10)}`)
     }
@@ -1072,7 +1080,10 @@ function serveHttp() {
   server.listen(PORT, HOST, () => log(`castlemap-mcp: listening on http://${HOST}:${PORT}/mcp`))
 }
 
-loadedMtime = statSync(DATA).mtimeMs
-loadData()
-if (MODE !== 'http') serveStdio()
-if (MODE !== 'stdio') serveHttp()
+if (DATA === null) process.exitCode = 1
+else {
+  loadedMtime = statSync(DATA).mtimeMs
+  loadData()
+  if (MODE !== 'http') serveStdio()
+  if (MODE !== 'stdio') serveHttp()
+}
